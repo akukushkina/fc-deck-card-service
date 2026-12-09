@@ -55,4 +55,13 @@ public class InternalCallsController {
 
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
+
+    @GetMapping("/cards/{cardId}")
+    public ResponseEntity<CardResponse> getCardInfo(@PathVariable("cardId") String cardId){
+        log.info("Entered into get card info in card {}", cardId);
+
+        CardResponse response = internalCallsService.getCard(cardId);
+
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
 }

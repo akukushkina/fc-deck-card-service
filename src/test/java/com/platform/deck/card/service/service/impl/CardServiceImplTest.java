@@ -119,7 +119,7 @@ public class CardServiceImplTest {
             Card card = testCard();
             CardResponse cardResponse = testCardResponse();
 
-            when(cardRepository.findByIdandDeckId(USER_ID, DECK_ID))
+            when(cardRepository.findByIdAndDeckId(USER_ID, DECK_ID))
                     .thenReturn(card);
 
             when(cardMapper.mapToCardResponse(card)).thenReturn(cardResponse);
@@ -132,7 +132,7 @@ public class CardServiceImplTest {
 
             InOrder inOrder = inOrder(serviceValidation, cardRepository, cardMapper);
             inOrder.verify(serviceValidation).validateDeckOwnership(DECK_ID, USER_ID);
-            inOrder.verify(cardRepository).findByIdandDeckId(USER_ID, DECK_ID);
+            inOrder.verify(cardRepository).findByIdAndDeckId(USER_ID, DECK_ID);
             inOrder.verify(cardMapper).mapToCardResponse(card);
         }
 }

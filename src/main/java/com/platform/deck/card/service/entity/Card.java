@@ -36,6 +36,8 @@ public class Card {
 
     private String back;
 
+    private int repetition;
+
     @Builder.Default
     private Float easeFactor = 2.5f;
 

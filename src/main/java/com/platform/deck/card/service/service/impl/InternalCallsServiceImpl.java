@@ -76,4 +76,16 @@ public class InternalCallsServiceImpl implements InternalCallsService {
 
         return response;
     }
+
+    @Override
+    public CardResponse getCard(String cardId) {
+
+        Card card = cardRepository.findById(cardId).orElseThrow(() -> new ResourceNotFoundException("No card found with id " + cardId));
+
+        CardResponse response = cardMapper.mapToCardResponse(card);
+
+        log.info("Card retrieved {}", response);
+
+        return response;
+    }
 }

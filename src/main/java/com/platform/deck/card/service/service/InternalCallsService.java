@@ -13,4 +13,6 @@ public interface InternalCallsService {
     List<CardResponse> listDueCards(String deckId, int limit);
 
     Sm2UpdateResponse updateSm(String cardId, Sm2UpdateRequest request);
+
+    CardResponse getCard(String cardId);
 }
