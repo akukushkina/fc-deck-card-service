@@ -5,15 +5,15 @@ spring:
   application:
     name: fc-deck-card-service
 
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/deck_card_db}
+
   data:
     mongodb:
-      uri: ${MONGODB_URI:mongodb://localhost:27017/deck_card_db}
       auto-index-creation: true
 
   jackson:
     default-property-inclusion: non_null
-    serialization:
-      write-dates-as-timestamps: false
 
 # Management & Observability Metrics
 management:
@@ -29,11 +29,21 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
+    # Histogram buckets, so Grafana can show latency percentiles (histogram_quantile) per endpoint.
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        spring.batch.job: true
+      minimum-expected-value:
+        http.server.requests: 5ms
+      maximum-expected-value:
+        http.server.requests: 30s
 
 # OpenAPI / Swagger UI
 springdoc:
   api-docs:
     path: /v3/api-docs
+    version: openapi_3_1
   swagger-ui:
     path: /swagger-ui.html
     enabled: true

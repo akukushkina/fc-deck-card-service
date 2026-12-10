@@ -14,8 +14,10 @@ public class ResourceNotFoundException extends RuntimeException{
     }
 
     public ResourceNotFoundException(String message, Long userId) {
+        super(message);
     }
 
-    public ResourceNotFoundException(String format) {
+    public ResourceNotFoundException(String message) {
+        super(message);
     }
 }

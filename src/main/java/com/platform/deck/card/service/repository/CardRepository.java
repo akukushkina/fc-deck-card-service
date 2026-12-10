@@ -26,4 +26,6 @@ public interface CardRepository extends MongoRepository<Card, String> {
     List<Card> findByDeckIdAndNextReviewDateLessThanEqual(String deckId, LocalDate date,  int limit);
 
     Card findByIdAndDeckId(String cardId, String deckId);
+
+    List<Card> findByDeckId(String deckId);
 }

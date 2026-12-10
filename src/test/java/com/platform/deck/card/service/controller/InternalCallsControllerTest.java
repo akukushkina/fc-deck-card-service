@@ -1,20 +1,25 @@
 package com.platform.deck.card.service.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.platform.deck.card.service.model.response.CardResponse;
 import com.platform.deck.card.service.service.InternalCallsService;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.platform.deck.card.service.model.internal.BulkCardRequest;
+import com.platform.deck.card.service.model.internal.BulkCardResponse;
+import com.platform.deck.card.service.model.request.CardRequest;
 import java.util.List;
 
 import static com.platform.deck.card.service.util.TestUtil.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -23,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(InternalCallsController.class)
 public class InternalCallsControllerTest {
 
-    @MockBean
+    @MockitoBean
     InternalCallsService internalCallsService;
 
     @Autowired
@@ -65,6 +70,62 @@ public class InternalCallsControllerTest {
             )
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$").isArray());
+        }
+    }
+
+    @Nested
+    class CardsPage {
+        @Test
+        void CardsPage_ShouldReturnAPage() throws Exception {
+            when(internalCallsService.listCardsPage(DECK_ID, 1, 50))
+                    .thenReturn(testPagedResponse(List.of(testCardResponse())));
+
+            mockMvc.perform(get(INTER_URL + "/cards/page").param("page", "1").param("size", "50"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content").isArray());
+        }
+
+        @Test
+        void CardsPage_ShouldFallBackToDefaultsForBadParameters() throws Exception {
+            when(internalCallsService.listCardsPage(DECK_ID, 0, 100))
+                    .thenReturn(testPagedResponse(List.of(testCardResponse())));
+
+            mockMvc.perform(get(INTER_URL + "/cards/page").param("page", "-3").param("size", "9999"))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Nested
+    class BulkCreate {
+        @Test
+        void BulkCreate_ShouldReturnCreatedCount() throws Exception {
+            BulkCardRequest request = BulkCardRequest.builder().ownerId("u1").cards(List.of(testCardRequest())).build();
+            when(internalCallsService.bulkCreateCards(DECK_ID, request)).thenReturn(new BulkCardResponse(1));
+
+            mockMvc.perform(post(INTER_URL + "/cards/bulk")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.created").value(1));
+        }
+
+        @Test
+        void BulkCreate_ShouldRejectInvalidCards() throws Exception {
+            BulkCardRequest request = BulkCardRequest.builder().ownerId("u1")
+                    .cards(List.of(CardRequest.builder().front("").back("x").build())).build();
+
+            mockMvc.perform(post(INTER_URL + "/cards/bulk")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        void BulkCreate_ShouldRejectMissingOwnerAndEmptyList() throws Exception {
+            mockMvc.perform(post(INTER_URL + "/cards/bulk")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"ownerId\":\"\",\"cards\":[]}"))
+                    .andExpect(status().isBadRequest());
         }
     }
 

@@ -1,9 +1,12 @@
 package com.platform.deck.card.service.controller;
 
+import com.platform.deck.card.service.model.internal.BulkCardRequest;
+import com.platform.deck.card.service.model.internal.BulkCardResponse;
 import com.platform.deck.card.service.model.internal.OwnerResponse;
 import com.platform.deck.card.service.model.internal.Sm2UpdateRequest;
 import com.platform.deck.card.service.model.internal.Sm2UpdateResponse;
 import com.platform.deck.card.service.model.response.CardResponse;
+import com.platform.deck.card.service.model.response.PagedResponse;
 import com.platform.deck.card.service.service.InternalCallsService;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +47,32 @@ public class InternalCallsController {
         List<CardResponse> response = internalCallsService.listDueCards(deckId, limit);
 
         return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @GetMapping("/decks/{deckId}/cards")
+    public ResponseEntity<List<CardResponse>> listCards(@PathVariable("deckId") String deckId) {
+        log.info("Entered into listCards method");
+
+        return ResponseEntity.status(HttpStatus.OK).body(internalCallsService.listCards(deckId));
+    }
+
+    @GetMapping("/decks/{deckId}/cards/page")
+    public ResponseEntity<PagedResponse<CardResponse>> listCardsPage(@PathVariable("deckId") String deckId,
+                                                                    @RequestParam(defaultValue = "0") int page,
+                                                                    @RequestParam(defaultValue = "100") int size) {
+        log.info("Entered into listCardsPage method");
+        if (page < 0) page = 0;
+        if (size < 1 || size > 200) size = 100;
+
+        return ResponseEntity.ok(internalCallsService.listCardsPage(deckId, page, size));
+    }
+
+    @PostMapping("/decks/{deckId}/cards/bulk")
+    public ResponseEntity<BulkCardResponse> bulkCreateCards(@PathVariable("deckId") String deckId,
+                                                            @RequestBody @Valid BulkCardRequest request) {
+        log.info("Entered into bulkCreateCards method. Deck id: {}", deckId);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(internalCallsService.bulkCreateCards(deckId, request));
     }
 
     @PatchMapping("/cards/{cardId}/sm2")

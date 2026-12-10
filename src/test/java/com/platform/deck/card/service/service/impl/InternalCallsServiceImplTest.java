@@ -4,12 +4,22 @@ import com.platform.deck.card.service.entity.Card;
 import com.platform.deck.card.service.entity.Deck;
 import com.platform.deck.card.service.mapper.CardMapper;
 import com.platform.deck.card.service.mapper.InternalCallMapper;
+import com.platform.deck.card.service.model.internal.BulkCardRequest;
+import com.platform.deck.card.service.model.internal.BulkCardResponse;
 import com.platform.deck.card.service.model.internal.OwnerResponse;
 import com.platform.deck.card.service.model.internal.Sm2UpdateRequest;
 import com.platform.deck.card.service.model.internal.Sm2UpdateResponse;
+import com.platform.deck.card.service.model.request.CardRequest;
 import com.platform.deck.card.service.model.response.CardResponse;
+import com.platform.deck.card.service.model.response.PagedResponse;
 import com.platform.deck.card.service.repository.CardRepository;
 import com.platform.deck.card.service.repository.DeckRepository;
+import com.platform.deck.card.service.service.ServiceValidation;
+import com.platform.deck.card.service.exception.ForbiddenException;
+import com.platform.deck.card.service.exception.ResourceNotFoundException;
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -26,6 +36,10 @@ import java.util.Optional;
 import static com.platform.deck.card.service.util.TestUtil.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -45,6 +59,8 @@ public class InternalCallsServiceImplTest {
 
     @Mock
     private CardMapper cardMapper;
+    @Mock
+    private ServiceValidation serviceValidation;
 
     @InjectMocks
     private InternalCallsServiceImpl internalCallsService;
@@ -109,6 +125,82 @@ public class InternalCallsServiceImplTest {
             inOrder.verify(deckRepository).existsById(DECK_ID);
             inOrder.verify(cardRepository).findByDeckIdAndNextReviewDateLessThanEqual(eq(DECK_ID), any(LocalDate.class), eq(limit));
             inOrder.verify(cardMapper).mapToCardResponse(card);
+        }
+    }
+
+    @Nested
+    class ListCards {
+        @Test
+        void listCards_ShouldReturnAllCardsOfTheDeck() {
+            when(deckRepository.existsById(DECK_ID)).thenReturn(true);
+            when(cardRepository.findByDeckId(DECK_ID)).thenReturn(List.of(card, card));
+            when(cardMapper.mapToCardResponse(card)).thenReturn(cardResponse);
+
+            assertEquals(2, internalCallsService.listCards(DECK_ID).size());
+        }
+
+        @Test
+        void listCards_ShouldThrowNotFound_WhenDeckDoesNotExist() {
+            when(deckRepository.existsById(DECK_ID)).thenReturn(false);
+
+            assertThrows(ResourceNotFoundException.class, () -> internalCallsService.listCards(DECK_ID));
+        }
+    }
+
+    @Nested
+    class ListCardsPage {
+        @Test
+        void listCardsPage_ShouldReturnOnePageOldestFirst() {
+            when(deckRepository.existsById(DECK_ID)).thenReturn(true);
+            when(cardRepository.findByDeckIdOrderByCreatedAtAsc(DECK_ID, PageRequest.of(1, 2)))
+                    .thenReturn(new PageImpl<>(List.of(card), PageRequest.of(1, 2), 3));
+            when(cardMapper.mapToCardResponse(card)).thenReturn(cardResponse);
+
+            PagedResponse<CardResponse> page = internalCallsService.listCardsPage(DECK_ID, 1, 2);
+
+            assertEquals(1, page.getContent().size());
+            assertEquals(1, page.getPage());
+            assertEquals(2, page.getPageSize());
+            assertEquals(3, page.getTotalElements());
+            assertEquals(2, page.getTotalPages());
+        }
+
+        @Test
+        void listCardsPage_ShouldThrowNotFound_WhenDeckDoesNotExist() {
+            when(deckRepository.existsById(DECK_ID)).thenReturn(false);
+
+            assertThrows(ResourceNotFoundException.class, () -> internalCallsService.listCardsPage(DECK_ID, 0, 100));
+        }
+    }
+
+    @Nested
+    class BulkCreateCards {
+        @Test
+        void bulkCreateCards_ShouldSaveAllCardsForTheOwner() {
+            CardRequest first = CardRequest.builder().front("a").back("1").build();
+            CardRequest second = CardRequest.builder().front("b").back("2").build();
+            Card firstCard = Card.builder().front("a").back("1").build();
+            Card secondCard = Card.builder().front("b").back("2").build();
+            when(cardMapper.mapToCard(first, DECK_ID, "owner-1")).thenReturn(firstCard);
+            when(cardMapper.mapToCard(second, DECK_ID, "owner-1")).thenReturn(secondCard);
+
+            BulkCardResponse response = internalCallsService.bulkCreateCards(DECK_ID,
+                    BulkCardRequest.builder().ownerId("owner-1").cards(List.of(first, second)).build());
+
+            assertEquals(2, response.created());
+            verify(serviceValidation).validateDeckOwnership(DECK_ID, "owner-1");
+            ArgumentCaptor<List<Card>> saved = ArgumentCaptor.forClass(List.class);
+            verify(cardRepository).saveAll(saved.capture());
+            assertEquals(List.of(firstCard, secondCard), saved.getValue());
+        }
+
+        @Test
+        void bulkCreateCards_ShouldSaveNothing_WhenTheDeckBelongsToSomeoneElse() {
+            doThrow(new ForbiddenException("Access denied")).when(serviceValidation).validateDeckOwnership(DECK_ID, "owner-1");
+
+            assertThrows(ForbiddenException.class, () -> internalCallsService.bulkCreateCards(DECK_ID,
+                    BulkCardRequest.builder().ownerId("owner-1").cards(List.of(testCardRequest())).build()));
+            verify(cardRepository, never()).saveAll(any());
         }
     }
 

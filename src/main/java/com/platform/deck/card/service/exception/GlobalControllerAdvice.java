@@ -54,7 +54,7 @@ public class GlobalControllerAdvice {
 
     @ExceptionHandler(HandlerMethodValidationException.class)
     public ResponseEntity<ErrorResponse> handleValidationErrors(HandlerMethodValidationException ex, WebRequest request) {
-        String errors = ex.getAllValidationResults().stream()
+        String errors = ex.getParameterValidationResults().stream()
                 .flatMap(result -> result.getResolvableErrors().stream())
                 .map(error -> {
                     String paramName = error instanceof org.springframework.validation.FieldError fieldError
