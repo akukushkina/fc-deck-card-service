@@ -116,6 +116,11 @@ export async function logout(): Promise<void> {
   }
 }
 
+/** Forgets the local session without calling the server, for example after the account is deleted. */
+export function forgetSession(): void {
+  setSession(null);
+}
+
 // One refresh at a time, shared by the requests that got 401 together.
 let refreshing: Promise<Session | null> | null = null;
 

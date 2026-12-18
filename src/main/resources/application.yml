@@ -14,7 +14,37 @@ spring:
 
   jackson:
     default-property-inclusion: non_null
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: fc-deck-card-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # Payloads are read as plain strings and parsed in the listener, so a bad payload
+      # goes through the retry / dead-letter handling instead of failing inside the poll loop.
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        retry.backoff.ms: 100
+        retry.backoff.max.ms: 400
+        max.block.ms: 2000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
 
+# Kafka
+fc:
+  kafka:
+    topics:
+      user-deleted: user.deleted
+    retry:
+      max-attempts: 3
+      initial-interval-ms: 500
 # Management & Observability Metrics
 management:
   endpoints:

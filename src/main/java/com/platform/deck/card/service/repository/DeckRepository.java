@@ -14,4 +14,6 @@ public interface DeckRepository extends MongoRepository<Deck, String> {
 
 
     Deck findByIdAndOwnerId(String userId, String deckId);
+
+    long deleteByOwnerId(String ownerId);
 }

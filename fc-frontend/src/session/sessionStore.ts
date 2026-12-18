@@ -24,6 +24,11 @@ export function listStoredSessions(userId: string): StoredSession[] {
   }
 }
 
+/** Removes the stored sessions of a user, for example after the account is deleted. */
+export function clearStoredSessions(userId: string): void {
+  localStorage.removeItem(storageKey(userId));
+}
+
 export function getStoredSession(userId: string, sessionId: string): StoredSession | null {
   return listStoredSessions(userId).find((s) => s.sessionId === sessionId) ?? null;
 }
