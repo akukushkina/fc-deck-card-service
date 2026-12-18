@@ -195,6 +195,35 @@ public class InternalCallsServiceImplTest {
         }
 
         @Test
+        void bulkCreateCards_ShouldSkipFrontsTheDeckHasAndRepeatsWithinTheRequest() {
+            CardRequest known = CardRequest.builder().front(" Das  hund").back("1").build();
+            CardRequest fresh = CardRequest.builder().front("Die Katze").back("2").build();
+            CardRequest repeated = CardRequest.builder().front("die katze").back("3").build();
+            Card freshCard = Card.builder().front("Die Katze").back("2").build();
+            when(cardRepository.findFrontsByDeckId(DECK_ID)).thenReturn(List.of(Card.builder().id("c1").front("Das Hund").build()));
+            when(cardMapper.mapToCard(fresh, DECK_ID, "owner-1")).thenReturn(freshCard);
+
+            BulkCardResponse response = internalCallsService.bulkCreateCards(DECK_ID,
+                    BulkCardRequest.builder().ownerId("owner-1").cards(List.of(known, fresh, repeated)).build());
+
+            assertEquals(1, response.created());
+            assertEquals(2, response.skipped());
+            verify(cardRepository).saveAll(List.of(freshCard));
+        }
+
+        @Test
+        void bulkCreateCards_ShouldSaveNothing_WhenEveryCardIsADuplicate() {
+            when(cardRepository.findFrontsByDeckId(DECK_ID)).thenReturn(List.of(Card.builder().id("c1").front("Das Hund").build()));
+
+            BulkCardResponse response = internalCallsService.bulkCreateCards(DECK_ID,
+                    BulkCardRequest.builder().ownerId("owner-1").cards(List.of(testCardRequest())).build());
+
+            assertEquals(0, response.created());
+            assertEquals(1, response.skipped());
+            verify(cardRepository, never()).saveAll(any());
+        }
+
+        @Test
         void bulkCreateCards_ShouldSaveNothing_WhenTheDeckBelongsToSomeoneElse() {
             doThrow(new ForbiddenException("Access denied")).when(serviceValidation).validateDeckOwnership(DECK_ID, "owner-1");
 

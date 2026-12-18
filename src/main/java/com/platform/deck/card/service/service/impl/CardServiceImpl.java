@@ -1,6 +1,7 @@
 package com.platform.deck.card.service.service.impl;
 
 import com.platform.deck.card.service.entity.Card;
+import com.platform.deck.card.service.exception.DuplicateResourceException;
 import com.platform.deck.card.service.mapper.CardMapper;
 import com.platform.deck.card.service.model.request.CardRequest;
 import com.platform.deck.card.service.model.request.CardUpdateRequest;
@@ -9,6 +10,7 @@ import com.platform.deck.card.service.model.response.PagedResponse;
 import com.platform.deck.card.service.repository.CardRepository;
 import com.platform.deck.card.service.service.CardService;
 import com.platform.deck.card.service.service.ServiceValidation;
+import com.platform.deck.card.service.util.CardFronts;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -16,6 +18,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @Slf4j
@@ -36,6 +39,7 @@ public class CardServiceImpl implements CardService {
     public CardResponse addCard(String userId, String deckId, CardRequest request) {
 
         serviceValidation.validateDeckOwnership(deckId, userId);
+        rejectDuplicateFront(deckId, request.front(), null);
 
         Card newCard = cardMapper.mapToCard(request, deckId, userId);
 
@@ -79,6 +83,9 @@ public class CardServiceImpl implements CardService {
 
         serviceValidation.validateDeckOwnership(deckId, userId);
         Card card = serviceValidation.validateCardOwnership(cardId, userId);
+        if (request.front() != null) {
+            rejectDuplicateFront(card.getDeckId(), request.front(), card.getId());
+        }
 
         if(request.front() != null) card.setFront(request.front());
         if(request.back() != null) card.setBack(request.back());
@@ -119,5 +126,15 @@ public class CardServiceImpl implements CardService {
     public void deleteCardsFromDeck(String deckId) {
         log.info("Entered into delete all cards in deck");
         cardRepository.deleteByDeckId(deckId);
+    }
+
+    /** A deck may not have two cards with the same front (see {@link CardFronts}). The card being edited does not count. */
+    private void rejectDuplicateFront(String deckId, String front, String cardId) {
+        String key = CardFronts.normalize(front);
+        boolean taken = cardRepository.findFrontsByDeckId(deckId).stream()
+                .anyMatch(other -> !Objects.equals(other.getId(), cardId) && key.equals(CardFronts.normalize(other.getFront())));
+        if (taken) {
+            throw new DuplicateResourceException("This deck already has a card with this front");
+        }
     }
 }

@@ -53,7 +53,7 @@ export default function ImportDialog({ deckId, onClose }: ImportDialogProps) {
         <form className="form" onSubmit={handleSubmit}>
           <p className="muted small">
             CSV with the columns <code>front,back</code> (a header row is optional), or JSON: an array of{' '}
-            <code>{'{"front": "…", "back": "…"}'}</code>. Up to 10 MB. Invalid rows are skipped and listed.
+            <code>{'{"front": "…", "back": "…"}'}</code>. Up to 10 MB. Invalid rows, and cards whose front is already in the deck, are skipped and listed.
           </p>
           <label>
             File

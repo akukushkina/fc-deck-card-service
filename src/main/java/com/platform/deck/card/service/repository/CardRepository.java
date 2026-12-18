@@ -29,5 +29,9 @@ public interface CardRepository extends MongoRepository<Card, String> {
 
     Card findByIdAndDeckId(String cardId, String deckId);
 
+    /** The cards of a deck with only their id and front, for the duplicate check. */
+    @Query(value = "{ 'deckId': ?0 }", fields = "{ 'front': 1 }")
+    List<Card> findFrontsByDeckId(String deckId);
+
     List<Card> findByDeckId(String deckId);
 }

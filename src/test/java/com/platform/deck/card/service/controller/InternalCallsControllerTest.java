@@ -100,7 +100,7 @@ public class InternalCallsControllerTest {
         @Test
         void BulkCreate_ShouldReturnCreatedCount() throws Exception {
             BulkCardRequest request = BulkCardRequest.builder().ownerId("u1").cards(List.of(testCardRequest())).build();
-            when(internalCallsService.bulkCreateCards(DECK_ID, request)).thenReturn(new BulkCardResponse(1));
+            when(internalCallsService.bulkCreateCards(DECK_ID, request)).thenReturn(new BulkCardResponse(1, 0));
 
             mockMvc.perform(post(INTER_URL + "/cards/bulk")
                             .contentType(MediaType.APPLICATION_JSON)

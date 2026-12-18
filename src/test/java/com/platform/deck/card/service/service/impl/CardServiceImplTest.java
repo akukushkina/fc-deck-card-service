@@ -1,6 +1,7 @@
 package com.platform.deck.card.service.service.impl;
 
 import com.platform.deck.card.service.entity.Card;
+import com.platform.deck.card.service.exception.DuplicateResourceException;
 import com.platform.deck.card.service.mapper.CardMapper;
 import com.platform.deck.card.service.model.request.CardRequest;
 import com.platform.deck.card.service.model.request.CardUpdateRequest;
@@ -26,6 +27,8 @@ import java.util.List;
 import static com.platform.deck.card.service.util.TestUtil.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -186,6 +189,69 @@ public class CardServiceImplTest {
             inOrder.verify(serviceValidation).validateDeckOwnership(DECK_ID, USER_ID);
             inOrder.verify(serviceValidation).validateCardOwnership(CARD_ID, USER_ID);
             inOrder.verify(cardRepository).deleteById(CARD_ID);
+        }
+    }
+
+    @Nested
+    class DuplicateFronts {
+
+        private Card existing(String id, String front) {
+            return Card.builder().id(id).front(front).build();
+        }
+
+        @Test
+        void addCard_ShouldRefuseAFrontTheDeckAlreadyHas_IgnoringCaseAndSpaces() {
+            when(cardRepository.findFrontsByDeckId(DECK_ID)).thenReturn(List.of(existing("c1", "  das   HUND ")));
+
+            assertThrows(DuplicateResourceException.class, () -> cardService.addCard(USER_ID, DECK_ID, request));
+
+            verify(cardRepository, never()).save(any());
+        }
+
+        @Test
+        void addCard_ShouldAcceptAFrontTheDeckDoesNotHave() {
+            when(cardRepository.findFrontsByDeckId(DECK_ID)).thenReturn(List.of(existing("c1", "Die Katze")));
+            when(cardMapper.mapToCard(request, DECK_ID, USER_ID)).thenReturn(card);
+            when(cardMapper.mapToCardResponse(card)).thenReturn(expectedResponse);
+
+            assertNotNull(cardService.addCard(USER_ID, DECK_ID, request));
+
+            verify(cardRepository).save(card);
+        }
+
+        @Test
+        void updateCard_ShouldRefuseTheFrontOfAnotherCardInTheDeck() {
+            when(serviceValidation.validateCardOwnership(CARD_ID, USER_ID)).thenReturn(card);
+            when(cardRepository.findFrontsByDeckId(card.getDeckId()))
+                    .thenReturn(List.of(existing(card.getId(), card.getFront()), existing("other", "Die Katze")));
+
+            assertThrows(DuplicateResourceException.class,
+                    () -> cardService.updateCard(USER_ID, DECK_ID, CARD_ID, new CardUpdateRequest("die katze", null)));
+
+            verify(cardRepository, never()).save(any());
+        }
+
+        @Test
+        void updateCard_ShouldAllowChangingTheCaseOfTheCardsOwnFront() {
+            when(serviceValidation.validateCardOwnership(CARD_ID, USER_ID)).thenReturn(card);
+            when(cardRepository.findFrontsByDeckId(card.getDeckId())).thenReturn(List.of(existing(card.getId(), card.getFront())));
+            when(cardMapper.mapToCardResponse(card)).thenReturn(expectedResponse);
+
+            cardService.updateCard(USER_ID, DECK_ID, CARD_ID, new CardUpdateRequest("DAS HUND", null));
+
+            assertEquals("DAS HUND", card.getFront());
+            verify(cardRepository).save(card);
+        }
+
+        @Test
+        void updateCard_ShouldNotCheckFrontsWhenOnlyTheBackChanges() {
+            when(serviceValidation.validateCardOwnership(CARD_ID, USER_ID)).thenReturn(card);
+            when(cardMapper.mapToCardResponse(card)).thenReturn(expectedResponse);
+
+            cardService.updateCard(USER_ID, DECK_ID, CARD_ID, new CardUpdateRequest(null, "A big dog"));
+
+            verify(cardRepository, never()).findFrontsByDeckId(any());
+            verify(cardRepository).save(card);
         }
     }
 

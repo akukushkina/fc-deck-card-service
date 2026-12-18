@@ -27,6 +27,8 @@
 | `OwnershipGuard` | Compares `X-User-Id` header against resource owner; throws `ForbiddenException` on mismatch |
 
 
+**Duplicate cards.** A deck cannot have two cards with the same front. Fronts are compared ignoring case, surrounding whitespace and repeated inner whitespace (`Das Hund` = ` das  HUND `). Creating such a card, or editing a card to such a front, answers 409; the bulk endpoint leaves those cards out and reports them as `skipped`. Cards that were duplicates before this rule are left as they are. The check reads the deck's fronts, so two requests at the same moment could still both succeed.
+
 ## Data Models
 
 ```mermaid
